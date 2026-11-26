@@ -87,6 +87,76 @@ This proof of concept demonstrates the **type-level foundation** for ZLayer-styl
 
 4. **provideLayers API** - Create a `provideLayers { config, logger, database }` function that uses the type-level magic to wire everything together automatically
 
+## On Go
+
+Layers work on Go too, with [googoo](https://github.com/i-am-the-slime/iris-go-backend). The
+[Go package set](https://github.com/rowtype-yoga/purescript-go-package-sets) has it, so point your
+`spago.yaml` at that:
+
+```yaml
+package:
+  name: shop
+  dependencies:
+    - aff
+    - effect
+    - prelude
+    - yoga-om
+    - yoga-om-layer
+workspace:
+  packageSet:
+    url: https://raw.githubusercontent.com/rowtype-yoga/purescript-go-package-sets/go-0.1.18-20261126.4/packages.json
+```
+
+```purescript
+module Main where
+
+import Prelude
+
+import Effect (Effect)
+import Effect.Aff (launchAff_)
+import Effect.Class.Console (log)
+import Yoga.Om as Om
+import Yoga.Om.Layer (OmLayer, Scope, makeLayer, makeScopedLayer, provide, withScoped)
+
+type Config = { url :: String }
+type Database = { query :: String -> Array String }
+
+configLayer :: OmLayer (scope :: Scope) () { config :: Config }
+configLayer = makeLayer do
+  pure { config: { url: "postgres://localhost/shop" } }
+
+databaseLayer :: OmLayer (scope :: Scope, config :: Config) () { database :: Database }
+databaseLayer = makeScopedLayer connect disconnect
+  where
+  connect = do
+    { config } <- Om.ask
+    log ("connecting to " <> config.url)
+    pure { database: { query: \sql -> [ "a row for " <> sql ] } }
+  disconnect _ = log "disconnected"
+
+main :: Effect Unit
+main = launchAff_ do
+  withScoped (databaseLayer `provide` configLayer) \{ database } ->
+    log (show (database.query "select * from orders"))
+```
+
+```
+$ googoo run --go
+connecting to postgres://localhost/shop
+["a row for select * from orders"]
+disconnected
+```
+
+Same program, same output with `googoo run` on JavaScript. You need googoo 0.1.18-go.5 or newer
+and Go 1.27 (`brew install spago i-am-the-slime/tap/googoo`).
+
+The specs run on both:
+
+```bash
+googoo run --go --main Test.GoMain   # Go
+googoo test                          # JavaScript
+```
+
 ## Custom Error Messages
 
 The library provides beautiful custom error messages that **show a full diff** of what's required vs what's available!

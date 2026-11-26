@@ -84,6 +84,7 @@ import Effect.Exception (Error)
 import Effect.Ref (Ref)
 import Effect.Ref as Ref
 import Effect.Unsafe (unsafePerformEffect)
+import Foreign (Foreign)
 import Prim.Row (class Nub, class Union)
 import Prim.Row as Row
 import Type.Proxy (Proxy(..))
@@ -114,8 +115,9 @@ newtype Scope = Scope
   , cache :: Ref (Map Int Dynamic)
   }
 
--- | Opaque box for cached values, retrieved via `unsafeCoerce`.
-foreign import data Dynamic :: Type
+-- | Opaque box for cached values, retrieved via `unsafeCoerce`. `Foreign` rather than
+-- | a foreign data type, so the Go backend can box and unbox any value with it.
+type Dynamic = Foreign
 
 toDynamic :: forall a. a -> Dynamic
 toDynamic = unsafeCoerce
